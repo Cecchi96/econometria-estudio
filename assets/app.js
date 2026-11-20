@@ -344,7 +344,12 @@
     commentColor: "yellow",
     storeMode: "indexeddb",
     selectionTimer: null,
+    popoverMode: null,
+    popoverAnnotationId: null,
     popoverAnchor: null,
+    popoverAnchorEl: null,
+    toolbarMode: "selection",
+    contextAnnotationId: null,
     toolbarGuardUntil: 0
   };
 
@@ -370,10 +375,7 @@
     scrim: $("#scrim"),
     toolbar: $("#selectionToolbar"),
     popover: $("#commentPopover"),
-    popQuote: $("#popQuote"),
-    popTextarea: $("#popTextarea"),
-    popCancel: $("#popCancel"),
-    popSave: $("#popSave"),
+    popBody: $("#popBody"),
     toast: $("#toast"),
     hint: $("#hint"),
     closeHint: $("#closeHint")
@@ -513,6 +515,8 @@
     state.focusAnnotation = null;
     state.editingId = null;
     closeDrawer();
+    hideToolbar();
+    closePopover();
     els.annotationsBtn.hidden = false;
     els.crumbClass.textContent = `Clase ${content.num}`;
     els.crumbTab.textContent = TAB_LABELS.teoria;
@@ -542,6 +546,8 @@
     state.content = null;
     state.annotations = [];
     closeDrawer();
+    hideToolbar();
+    closePopover();
     if (els.hint) els.hint.style.display = "none";
     els.annotationsBtn.hidden = true;
     els.crumbClass.textContent = `Clase ${meta.num}`;
@@ -1058,9 +1064,7 @@
     els.crumbTab.textContent = TAB_LABELS[tabId];
     if (window.BoardMode) window.BoardMode.onTabChange(tabId);
     hideToolbar();
-    els.popover.classList.remove("show");
-    state.commentRange = null;
-    state.commentBlock = null;
+    closePopover();
     if (!shouldScroll) return;
     const panel = document.querySelector(".tab-panel.active");
     if (panel) {
@@ -1174,9 +1178,7 @@
 
   function dismissSelection() {
     hideToolbar();
-    if (els.popover) els.popover.classList.remove("show");
-    state.commentRange = null;
-    state.commentBlock = null;
+    closePopover();
     const selection = window.getSelection();
     if (selection) selection.removeAllRanges();
   }
@@ -1363,7 +1365,7 @@
     mark.dataset.annotationId = annotation.id;
     mark.dataset.color = color;
     mark.tabIndex = 0;
-    mark.title = annotation.note && annotation.note.trim() ? "Abrir comentario" : "Abrir anotación";
+    mark.title = annotation.note && annotation.note.trim() ? "Abrir comentario" : "Opciones del subrayado";
     try {
       mark.appendChild(range.extractContents());
       range.insertNode(mark);
@@ -1373,13 +1375,13 @@
     mark.addEventListener("click", event => {
       event.preventDefault();
       event.stopPropagation();
-      openAnnotation(annotation.id);
+      openAnnotation(annotation.id, mark, event);
     });
     mark.addEventListener("keydown", event => {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
         event.stopPropagation();
-        openAnnotation(annotation.id);
+        openAnnotation(annotation.id, mark, event);
       }
     });
     return mark;
@@ -1489,7 +1491,7 @@
       HIGHLIGHT_COLORS.forEach(item => mark.classList.toggle(`hl-${item}`, item === color));
       mark.classList.toggle("has-note", Boolean(annotation.note && annotation.note.trim()));
       mark.dataset.color = color;
-      mark.title = annotation.note && annotation.note.trim() ? "Abrir comentario" : "Abrir anotación";
+      mark.title = annotation.note && annotation.note.trim() ? "Abrir comentario" : "Opciones del subrayado";
     });
   }
 
@@ -1556,10 +1558,26 @@
     return annotation;
   }
 
-  function openAnnotation(id) {
-    state.focusAnnotation = id;
-    state.editingId = null;
-    openDrawer("annotations");
+  function annotationById(id) {
+    return state.annotations.find(item => item.id === id) || null;
+  }
+
+  function annotationColor(annotation) {
+    return HIGHLIGHT_COLORS.includes(annotation.color) ? annotation.color : "yellow";
+  }
+
+  function persistAnnotation(annotation) {
+    annotation.updatedAt = new Date().toISOString();
+    window.AnnotationStore.put(annotation).then(() => {
+      state.storeMode = window.AnnotationStore.getMode();
+    });
+  }
+
+  function openAnnotation(id, mark, event) {
+    const annotation = annotationById(id);
+    if (!annotation) return;
+    if (annotation.note && annotation.note.trim()) showAnnotationPopover(annotation, mark, event);
+    else openAnnotationToolbar(annotation, mark, event);
   }
 
   function goToAnnotation(id) {
@@ -1593,17 +1611,21 @@
     state.annotations = state.annotations.filter(item => item.id !== id);
     state.focusAnnotation = null;
     state.editingId = null;
+    closePopover();
+    hideToolbar();
     window.AnnotationStore.remove(id).then(() => {
       state.storeMode = window.AnnotationStore.getMode();
     });
     updateAnnotationCount();
-    renderAnnotations();
+    if (state.drawerMode === "annotations") renderAnnotations();
     showToast("Anotación eliminada.");
   }
 
   // ---------- Drawer ----------
 
   function openDrawer(mode, key) {
+    hideToolbar();
+    closePopover();
     state.drawerMode = mode;
     if (mode === "concept" && key) {
       state.conceptKey = key;
@@ -1796,7 +1818,52 @@
     return rects.length ? rects[rects.length - 1] : range.getBoundingClientRect();
   }
 
+  function markAnchorRect(mark, event) {
+    if (!mark) return null;
+    const rects = [...mark.getClientRects()].filter(rect => rect.width > 0 || rect.height > 0);
+    if (!rects.length) return mark.getBoundingClientRect();
+    if (event && Number.isFinite(event.clientY) && Number.isFinite(event.clientX)) {
+      const near = rects.filter(rect => event.clientY >= rect.top - 6 && event.clientY <= rect.bottom + 6);
+      if (near.length) {
+        return near.find(rect => event.clientX >= rect.left && event.clientX <= rect.right) || near[0];
+      }
+    }
+    return rects[0];
+  }
+
+  function colorSwatchesHTML(activeColor, attribute = "data-color") {
+    return HIGHLIGHT_COLORS.map(color => `
+      <button class="swatch swatch-${color} ${color === activeColor ? "active" : ""}" ${attribute}="${color}" type="button" aria-label="${COLOR_LABELS[color]}" aria-pressed="${color === activeColor}" title="${COLOR_LABELS[color]}"></button>
+    `).join("");
+  }
+
+  function renderToolbar() {
+    const annotationMode = state.toolbarMode === "annotation";
+    const annotation = annotationMode ? annotationById(state.contextAnnotationId) : null;
+    const activeColor = annotation ? annotationColor(annotation) : state.selectedColor;
+    els.toolbar.setAttribute(
+      "aria-label",
+      annotationMode ? "Acciones del subrayado" : "Acciones sobre la selección"
+    );
+    els.toolbar.innerHTML = `
+      <div class="selection-colors" role="group" aria-label="Color del subrayado">
+        ${colorSwatchesHTML(activeColor)}
+      </div>
+      <span class="sep"></span>
+      ${annotationMode ? `
+        <button data-action="comment-existing" type="button">Comentar</button>
+        <span class="sep"></span>
+        <button class="danger" data-action="delete-existing" type="button">Eliminar</button>
+      ` : `
+        <button data-action="highlight" type="button">Subrayar</button>
+        <span class="sep"></span>
+        <button data-action="comment" type="button">Comentar</button>
+      `}
+    `;
+  }
+
   function showToolbar(rect) {
+    renderToolbar();
     const mobile = isCoarsePointer() || window.innerWidth <= 820;
     els.toolbar.classList.toggle("mobile", mobile);
     els.toolbar.classList.add("show");
@@ -1846,15 +1913,27 @@
     els.toolbar.style.top = `${top}px`;
   }
 
+  function openAnnotationToolbar(annotation, mark, event) {
+    if (!annotation) return;
+    closePopover();
+    hideToolbar();
+    state.toolbarMode = "annotation";
+    state.contextAnnotationId = annotation.id;
+    showToolbar(markAnchorRect(mark, event));
+    state.toolbarGuardUntil = Date.now() + 450;
+  }
+
   function hideToolbar() {
     els.toolbar.classList.remove("show");
     state.pendingRange = null;
     state.pendingBlock = null;
+    state.toolbarMode = "selection";
+    state.contextAnnotationId = null;
   }
 
-  function updateColorSelection() {
+  function updateColorSelection(activeColor = state.selectedColor) {
     $$("[data-color]", els.toolbar).forEach(button => {
-      const active = button.dataset.color === state.selectedColor;
+      const active = button.dataset.color === activeColor;
       button.classList.toggle("active", active);
       button.setAttribute("aria-pressed", String(active));
     });
@@ -1867,8 +1946,23 @@
     return Math.round(hidden + 12);
   }
 
-  function positionPopover(rect) {
-    state.popoverAnchor = rect || null;
+  function currentPopoverAnchorRect() {
+    const anchor = state.popoverAnchorEl;
+    if (anchor && anchor.isConnected) {
+      const rects = [...anchor.getClientRects()].filter(rect => rect.width > 0 || rect.height > 0);
+      if (rects.length) return rects[0];
+      return anchor.getBoundingClientRect();
+    }
+    if (state.commentRange) {
+      try {
+        const rect = state.commentRange.getBoundingClientRect();
+        if (rect && (rect.width || rect.height)) return rect;
+      } catch (error) {}
+    }
+    return state.popoverAnchor;
+  }
+
+  function placePopover(rect) {
     const mobile = isCoarsePointer() || window.innerWidth <= 700;
     els.popover.classList.toggle("mobile", mobile);
     els.popover.classList.add("show");
@@ -1877,26 +1971,44 @@
       els.popover.style.left = "";
       els.popover.style.top = "";
       els.popover.style.bottom = `${viewportBottomOffset()}px`;
-      els.popover.style.maxHeight = viewport ? `${Math.max(220, viewport.height - 24)}px` : "";
+      els.popover.style.maxHeight = "";
+      if (els.popBody) {
+        els.popBody.style.maxHeight = viewport ? `${Math.max(180, viewport.height - 56)}px` : "";
+      }
+      els.popover.dataset.side = "mobile";
       return;
     }
     els.popover.style.bottom = "";
     els.popover.style.maxHeight = "";
+    if (els.popBody) els.popBody.style.maxHeight = "";
     const width = els.popover.offsetWidth || 340;
     const height = els.popover.offsetHeight || 220;
-    let left = rect.left + rect.width / 2 - width / 2;
+    let left = rect ? rect.left + rect.width / 2 - width / 2 : (window.innerWidth - width) / 2;
     left = Math.max(12, Math.min(window.innerWidth - width - 12, left));
-    let top = rect.bottom + 12;
-    if (top + height > window.innerHeight - 12) top = Math.max(12, rect.top - height - 12);
+    let top = rect ? rect.bottom + 12 : (window.innerHeight - height) / 2;
+    let side = "bottom";
+    if (rect && top + height > window.innerHeight - 12) {
+      top = rect.top - height - 12;
+      side = "top";
+    }
+    top = Math.max(12, Math.min(window.innerHeight - height - 12, top));
     els.popover.style.left = `${left}px`;
     els.popover.style.top = `${top}px`;
+    els.popover.dataset.side = side;
+    const anchorCenter = rect ? rect.left + rect.width / 2 : left + width / 2;
+    const arrowX = Math.max(18, Math.min(width - 18, anchorCenter - left));
+    els.popover.style.setProperty("--arrow-x", `${arrowX}px`);
+  }
+
+  function positionPopover(rect, anchorEl = null) {
+    state.popoverAnchor = rect || null;
+    state.popoverAnchorEl = anchorEl || null;
+    placePopover(rect);
   }
 
   function refreshPopoverPosition() {
-    if (!els.popover.classList.contains("show") || !els.popover.classList.contains("mobile")) return;
-    const viewport = window.visualViewport;
-    els.popover.style.bottom = `${viewportBottomOffset()}px`;
-    if (viewport) els.popover.style.maxHeight = `${Math.max(220, viewport.height - 24)}px`;
+    if (!els.popover.classList.contains("show")) return;
+    placePopover(currentPopoverAnchorRect());
   }
 
   function checkSelection() {
@@ -1905,7 +2017,7 @@
     const guarded = Date.now() < state.toolbarGuardUntil;
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed || !selection.rangeCount) {
-      if (!guarded) hideToolbar();
+      if (!guarded && state.toolbarMode !== "annotation") hideToolbar();
       return;
     }
     const range = selection.getRangeAt(0);
@@ -1919,9 +2031,9 @@
     if (!block) { hideToolbar(); return; }
     const active = document.activeElement;
     if (active && (active.tagName === "TEXTAREA" || active.tagName === "INPUT" || active.isContentEditable)) return;
+    state.toolbarMode = "selection";
     state.pendingRange = range.cloneRange();
     state.pendingBlock = block;
-    updateColorSelection();
     showToolbar(selectionRect(range));
   }
 
@@ -1940,26 +2052,226 @@
     if (plus) plus.textContent = willOpen ? "−" : "+";
   }
 
+  function quoteText(text, length = 150) {
+    return `“${truncate(normalize(text), length)}”`;
+  }
+
+  function renderCommentComposer({ label, quote, note, saveLabel }) {
+    els.popover.setAttribute("aria-label", label);
+    els.popBody.innerHTML = `
+      <div class="pop-label">${esc(label)}</div>
+      <div class="pop-quote">${esc(quoteText(quote))}</div>
+      <textarea class="pop-textarea" id="popTextarea" placeholder="Escribí qué querés recordar de este fragmento…" aria-label="Comentario"></textarea>
+      <div class="pop-actions">
+        <button class="pop-btn" data-pop-action="cancel" type="button">Cancelar</button>
+        <button class="pop-btn primary" data-pop-action="save" type="button">${esc(saveLabel)}</button>
+      </div>
+    `;
+    const textarea = $("#popTextarea", els.popBody);
+    if (textarea) textarea.value = note || "";
+  }
+
+  function renderAnnotationView(annotation) {
+    els.popover.setAttribute("aria-label", "Comentario");
+    els.popBody.innerHTML = `
+      <div class="pop-head">
+        <div class="pop-label">Tu comentario</div>
+        <button class="pop-close" data-pop-action="close" type="button" aria-label="Cerrar comentario">×</button>
+      </div>
+      <div class="pop-quote">${esc(quoteText(annotation.quote))}</div>
+      <p class="pop-note">${esc(annotation.note)}</p>
+      <div class="annot-color-row pop-color-row">
+        <span>Color</span>
+        ${HIGHLIGHT_COLORS.map(item => `
+          <button class="annot-color swatch-${item} ${annotation.color === item ? "active" : ""}" data-pop-color="${item}" type="button" aria-label="Cambiar a ${COLOR_LABELS[item]}" aria-pressed="${annotation.color === item}" title="${COLOR_LABELS[item]}"></button>
+        `).join("")}
+      </div>
+      <div class="pop-actions pop-actions-between">
+        <button class="text-btn danger" data-pop-action="delete" type="button">Eliminar</button>
+        <button class="pop-btn primary" data-pop-action="edit" type="button">Editar comentario</button>
+      </div>
+    `;
+  }
+
+  function focusPopoverTextarea() {
+    setTimeout(() => {
+      const textarea = $("#popTextarea", els.popBody);
+      if (!textarea) return;
+      textarea.focus({ preventScroll: true });
+      textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+    }, 40);
+  }
+
+  function focusPopoverDialog() {
+    setTimeout(() => {
+      const close = $("[data-pop-action='close']", els.popBody);
+      if (close) close.focus({ preventScroll: true });
+      else els.popover.focus({ preventScroll: true });
+    }, 30);
+  }
+
+  function openNewComment(range, block) {
+    if (!range || !block) return;
+    hideToolbar();
+    state.popoverMode = "new";
+    state.popoverAnnotationId = null;
+    state.commentRange = range.cloneRange();
+    state.commentBlock = block;
+    state.commentColor = state.selectedColor;
+    renderCommentComposer({
+      label: "Nuevo comentario",
+      quote: range.toString(),
+      note: "",
+      saveLabel: "Guardar comentario"
+    });
+    positionPopover(range.getBoundingClientRect());
+    focusPopoverTextarea();
+  }
+
+  function showAnnotationPopover(annotation, mark, event) {
+    if (!annotation) return;
+    hideToolbar();
+    state.popoverMode = "view";
+    state.popoverAnnotationId = annotation.id;
+    state.commentRange = null;
+    state.commentBlock = null;
+    renderAnnotationView(annotation);
+    positionPopover(markAnchorRect(mark, event), mark || null);
+    if (!event || event.type === "keydown") focusPopoverDialog();
+  }
+
+  function openNoteComposer(annotation, mark, event) {
+    if (!annotation) return;
+    hideToolbar();
+    state.popoverMode = "note";
+    state.popoverAnnotationId = annotation.id;
+    state.commentRange = null;
+    state.commentBlock = null;
+    renderCommentComposer({
+      label: "Comentar el subrayado",
+      quote: annotation.quote,
+      note: annotation.note || "",
+      saveLabel: "Guardar comentario"
+    });
+    positionPopover(markAnchorRect(mark, event), mark || null);
+    focusPopoverTextarea();
+  }
+
+  function startEditingAnnotation() {
+    const annotation = annotationById(state.popoverAnnotationId);
+    if (!annotation) return;
+    state.popoverMode = "edit";
+    renderCommentComposer({
+      label: "Editar comentario",
+      quote: annotation.quote,
+      note: annotation.note || "",
+      saveLabel: "Guardar cambios"
+    });
+    refreshPopoverPosition();
+    focusPopoverTextarea();
+  }
+
+  function closePopover(restoreFocus = false) {
+    if (!els.popover) return;
+    const anchor = state.popoverAnchorEl;
+    els.popover.classList.remove("show");
+    els.popover.classList.remove("mobile");
+    els.popover.style.left = "";
+    els.popover.style.top = "";
+    els.popover.style.bottom = "";
+    els.popover.style.maxHeight = "";
+    if (els.popBody) {
+      els.popBody.innerHTML = "";
+      els.popBody.style.maxHeight = "";
+    }
+    state.popoverMode = null;
+    state.popoverAnnotationId = null;
+    state.popoverAnchor = null;
+    state.popoverAnchorEl = null;
+    state.commentRange = null;
+    state.commentBlock = null;
+    if (restoreFocus && anchor && anchor.isConnected) anchor.focus({ preventScroll: true });
+  }
+
+  function savePopoverNote() {
+    const textarea = $("#popTextarea", els.popBody);
+    const note = textarea ? textarea.value.trim() : "";
+    if (state.popoverMode === "new") {
+      if (!note) { textarea?.focus(); return; }
+      if (!state.commentRange || !state.commentBlock) return;
+      createAnnotation(state.commentRange, state.commentBlock, note, state.commentColor);
+      closePopover();
+      window.getSelection()?.removeAllRanges();
+      showToast("Comentario guardado.", "Ver anotaciones", () => openDrawer("annotations"));
+      return;
+    }
+    const annotation = annotationById(state.popoverAnnotationId);
+    if (!annotation) return;
+    if (!note && state.popoverMode !== "edit") { textarea?.focus(); return; }
+    annotation.note = note;
+    updateAnnotationMarks(annotation);
+    persistAnnotation(annotation);
+    closePopover();
+    showToast(note ? "Comentario guardado." : "Comentario quitado; queda el subrayado.");
+  }
+
+  function returnToAnnotationView(event) {
+    const annotation = annotationById(state.popoverAnnotationId);
+    if (!annotation || !annotation.note || !annotation.note.trim()) {
+      closePopover();
+      return;
+    }
+    state.popoverMode = "view";
+    renderAnnotationView(annotation);
+    refreshPopoverPosition();
+    if (event && event.detail === 0) focusPopoverDialog();
+  }
+
+  function handlePopoverClick(event) {
+    const colorButton = closestEl(event.target, "[data-pop-color]");
+    if (colorButton) {
+      const annotation = annotationById(state.popoverAnnotationId);
+      if (!annotation) return;
+      annotation.color = colorButton.dataset.popColor;
+      updateAnnotationMarks(annotation);
+      persistAnnotation(annotation);
+      if (state.popoverMode === "view") {
+        renderAnnotationView(annotation);
+        refreshPopoverPosition();
+      }
+      return;
+    }
+    const actionEl = closestEl(event.target, "[data-pop-action]");
+    if (!actionEl) return;
+    const action = actionEl.dataset.popAction;
+    if (action === "save") { savePopoverNote(); return; }
+    if (action === "edit") { startEditingAnnotation(); return; }
+    if (action === "cancel") {
+      if (state.popoverMode === "edit") returnToAnnotationView(event);
+      else closePopover();
+      return;
+    }
+    if (action === "delete") {
+      const id = state.popoverAnnotationId;
+      if (id) deleteAnnotation(id);
+      return;
+    }
+    if (action === "close") closePopover(true);
+  }
+
   function commentFormula(card) {
     if (!card || !state.content) return;
     const eq = $(".eq", card) || $(".formula-title", card);
     if (!eq) return;
     if (eq.querySelector("mark.annot")) {
-      showToast("Esta fórmula ya tiene una anotación. Abrila desde “Anotaciones”.");
+      showToast("Esta fórmula ya tiene un subrayado. Hacé clic sobre él para verlo.");
       return;
     }
     ensureBlockId(eq);
     const block = eq.closest("[data-block-id]") || eq;
     const range = document.createRange();
     range.selectNodeContents(eq);
-    state.commentRange = range.cloneRange();
-    state.commentBlock = block;
-    state.commentColor = state.selectedColor;
-    els.popQuote.textContent = `“${truncate(normalize(range.toString()), 150)}”`;
-    els.popTextarea.value = "";
-    els.toolbar.classList.remove("show");
-    positionPopover(range.getBoundingClientRect());
-    setTimeout(() => els.popTextarea.focus({ preventScroll: true }), 40);
+    openNewComment(range, block);
   }
 
   // ---------- Events ----------
@@ -2126,9 +2438,7 @@
       if (event.key !== "Escape") return;
       if (document.body.classList.contains("search-open")) return;
       if (els.popover.classList.contains("show")) {
-        els.popover.classList.remove("show");
-        state.commentRange = null;
-        state.commentBlock = null;
+        closePopover(true);
       } else if (els.drawer.classList.contains("open")) {
         closeDrawer();
       } else {
@@ -2159,6 +2469,16 @@
       els.toolbar.addEventListener("click", event => {
         const colorButton = closestEl(event.target, "[data-color]");
         if (colorButton) {
+          if (state.toolbarMode === "annotation" && state.contextAnnotationId) {
+            const annotation = annotationById(state.contextAnnotationId);
+            if (annotation) {
+              annotation.color = colorButton.dataset.color;
+              updateAnnotationMarks(annotation);
+              persistAnnotation(annotation);
+              updateColorSelection(annotationColor(annotation));
+            }
+            return;
+          }
           state.selectedColor = colorButton.dataset.color;
           try { localStorage.setItem("eco-highlight-color", state.selectedColor); } catch (error) {}
           updateColorSelection();
@@ -2175,52 +2495,45 @@
         }
         if (button.dataset.action === "comment") {
           if (!state.pendingRange || !state.pendingBlock) return;
-          state.commentRange = state.pendingRange.cloneRange();
-          state.commentBlock = state.pendingBlock;
-          state.commentColor = state.selectedColor;
-          els.popQuote.textContent = `“${truncate(normalize(state.commentRange.toString()), 150)}”`;
-          els.popTextarea.value = "";
-          els.toolbar.classList.remove("show");
+          const range = state.pendingRange.cloneRange();
+          const block = state.pendingBlock;
           // Cerrar la selección nativa también cierra el menú flotante de
           // Chrome/Android que tapaba el formulario en celulares.
           window.getSelection()?.removeAllRanges();
-          positionPopover(state.commentRange.getBoundingClientRect());
-          setTimeout(() => els.popTextarea.focus({ preventScroll: true }), 40);
+          openNewComment(range, block);
+        }
+        if (button.dataset.action === "comment-existing") {
+          const id = state.contextAnnotationId;
+          const annotation = annotationById(id);
+          const mark = id ? document.querySelector(`mark[data-annotation-id="${cssEscape(id)}"]`) : null;
+          if (annotation) openNoteComposer(annotation, mark);
+        }
+        if (button.dataset.action === "delete-existing") {
+          const id = state.contextAnnotationId;
+          if (id) deleteAnnotation(id);
         }
       });
     }
 
-    if (els.popCancel) {
-      els.popCancel.addEventListener("click", () => {
-        els.popover.classList.remove("show");
-        state.commentRange = null;
-        state.commentBlock = null;
-        window.getSelection()?.removeAllRanges();
-      });
-    }
-
-    if (els.popSave) {
-      els.popSave.addEventListener("click", () => {
-        const note = els.popTextarea.value.trim();
-        if (!note) { els.popTextarea.focus(); return; }
-        if (!state.commentRange || !state.commentBlock) return;
-        createAnnotation(state.commentRange, state.commentBlock, note, state.commentColor);
-        els.popover.classList.remove("show");
-        state.commentRange = null;
-        state.commentBlock = null;
-        window.getSelection()?.removeAllRanges();
-        showToast("Comentario guardado.", "Ver anotaciones", () => openDrawer("annotations"));
+    if (els.popover) {
+      els.popover.addEventListener("click", handlePopoverClick);
+      els.popover.addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          closePopover(true);
+          return;
+        }
+        if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && state.popoverMode !== "view") {
+          event.preventDefault();
+          savePopoverNote();
+        }
       });
     }
 
     document.addEventListener("pointerdown", event => {
       if (!closestEl(event.target, ".selection-toolbar") && !closestEl(event.target, ".comment-popover")) {
         hideToolbar();
-        if (els.popover.classList.contains("show") && !closestEl(event.target, ".drawer")) {
-          els.popover.classList.remove("show");
-          state.commentRange = null;
-          state.commentBlock = null;
-        }
+        if (els.popover.classList.contains("show") && !closestEl(event.target, ".drawer")) closePopover();
       }
     });
 
@@ -2237,8 +2550,15 @@
     }, 12000);
 
     window.addEventListener("hashchange", route);
-    window.addEventListener("scroll", syncTabsStuck, { passive: true });
-    window.addEventListener("resize", syncTabsStuck);
+    window.addEventListener("scroll", () => {
+      syncTabsStuck();
+      if (els.toolbar.classList.contains("show") && state.toolbarMode === "annotation") hideToolbar();
+      refreshPopoverPosition();
+    }, { passive: true });
+    window.addEventListener("resize", () => {
+      syncTabsStuck();
+      refreshPopoverPosition();
+    });
   }
 
   // ---------- Toast ----------
