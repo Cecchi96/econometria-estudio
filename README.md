@@ -13,7 +13,7 @@ Sitio de estudio para Econometría I, desarrollado como una aplicación estátic
 - **Anotaciones:** se guardan en Supabase y son privadas para cada cuenta.
 - **Buscador global:** busca conceptos y palabras en las 13 clases, muestra la ficha si ya existe, enlaza cada mención y permite guardar notas propias por término.
 - **Comentarios:** botón flotante para enviar sugerencias y una bandeja privada para el administrador.
-- **Modo pizarrón (prueba en Teoría):** se puede escribir y dibujar a mano con lápiz digital, mouse o dedo sobre la clase, con lápiz, resaltador, borrador, colores y deshacer. Las marcas quedan visibles sobre la teoría y, al salir del modo, los laboratorios y enlaces vuelven a responder.
+- **Modo pizarrón (prueba en Teoría):** se puede escribir y dibujar a mano con lápiz digital o mouse sobre la clase. Incluye lápiz, resaltador, borrador, cuatro colores, tres grosores, línea recta (el resaltador la activa por defecto y el lápiz la desactiva), deshacer y **bloqueo**: con el bloqueo activo un dedo no desplaza y dos dedos mueven la vista; sin bloqueo, un dedo desplaza de forma nativa. Tiene ajustes de suavizado y sensibilidad a la presión. Las marcas quedan visibles sobre la teoría y, al salir del modo, los laboratorios y enlaces vuelven a responder.
 - **Modo noche:** persistente y responsive.
 
 ## Funcionalidades
@@ -36,7 +36,7 @@ Sitio de estudio para Econometría I, desarrollado como una aplicación estátic
 - Botón flotante “Comentarios” en cada clase, con contexto automático de clase y pestaña.
 - Bandeja privada de comentarios con filtros, búsqueda, estado resuelto y borrado.
 - Modo claro/oscuro, diseño responsive y selección táctil en tablet y celular.
-- Modo pizarrón sobre la teoría: trazos a mano alzada con lápiz, resaltador y borrador; cuatro colores, tres grosores, deshacer/rehacer y borrado total. Las marcas se guardan por clase en el dispositivo y se dibujan sobre los laboratorios interactivos sin bloquearlos cuando el modo está apagado.
+- Modo pizarrón sobre la teoría: trazos a mano alzada con lápiz, resaltador y borrador; cuatro colores, tres grosores, línea recta con vista previa (el resaltador la activa por defecto y el lápiz la desactiva; en el resaltador es horizontal), deshacer/rehacer y borrado total. El lápiz solo dibuja. Con el bloqueo activo, un dedo no mueve la vista y dos dedos desplazan; sin bloqueo, un dedo desplaza de forma nativa. La posición del scroll se fija durante el trazo para que la palma no mueva la página. Incluye ajustes de suavizado y sensibilidad a la presión. Las marcas se guardan por clase en el dispositivo, se desplazan nativamente con el documento y se dibujan sobre los laboratorios interactivos sin bloquearlos cuando el modo está apagado.
 
 ## Stack
 

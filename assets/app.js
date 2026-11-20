@@ -2137,7 +2137,7 @@
     });
 
     document.addEventListener("pointerup", event => {
-      if (closestEl(event.target, ".selection-toolbar, .comment-popover, .drawer, .side, .topbar, .tabs, .search-modal, .board-bar, .board-layer")) return;
+      if (closestEl(event.target, ".selection-toolbar, .comment-popover, .drawer, .side, .topbar, .tabs, .search-modal, .board-bar, .board-layer, .board-settings")) return;
       if (els.popover.classList.contains("show")) return;
       setTimeout(checkSelection, event.pointerType === "mouse" ? 10 : 260);
     });
