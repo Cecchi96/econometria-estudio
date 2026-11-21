@@ -153,7 +153,8 @@
         .order("created_at", { ascending: false })
         .limit(500);
       if (error) throw error;
-      state.items = Array.isArray(data) ? data : [];
+      state.items = (Array.isArray(data) ? data : [])
+        .filter(item => !String(item.page_class || "").startsWith("tf:"));
       hideStatus();
       render();
     } catch (error) {
