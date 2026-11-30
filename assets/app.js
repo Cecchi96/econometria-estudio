@@ -368,6 +368,7 @@
     annotationsBtn: $("#annotationsBtn"),
     themeBtn: $("#themeBtn"),
     focusBtn: $("#focusBtn"),
+    fullscreenBtn: $("#fullscreenBtn"),
     userBtn: $("#userBtn"),
     drawer: $("#drawer"),
     drawerHead: $("#drawerHead"),
@@ -386,6 +387,7 @@
   function init() {
     renderNavigation();
     initTheme();
+    initFullscreen();
     initHighlightColor();
     syncTopbarHeight();
     bindEvents();
@@ -441,6 +443,57 @@
     els.themeBtn.textContent = theme === "dark" ? "☀" : "☾";
     els.themeBtn.setAttribute("aria-label", theme === "dark" ? "Cambiar a modo día" : "Cambiar a modo noche");
     els.themeBtn.title = theme === "dark" ? "Modo día" : "Modo noche";
+  }
+
+  function initFullscreen() {
+    const btn = els.fullscreenBtn;
+    if (!btn) return;
+    const root = document.documentElement;
+    const fullscreenElement = () => document.fullscreenElement
+      || document.webkitFullscreenElement
+      || document.msFullscreenElement
+      || null;
+    const canRequest = Boolean(root.requestFullscreen || root.webkitRequestFullscreen || root.msRequestFullscreen);
+    const label = btn.querySelector(".fullscreen-btn-label");
+
+    function sync() {
+      const active = Boolean(fullscreenElement());
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+      btn.title = active ? "Salir de pantalla completa" : "Pantalla completa";
+      btn.setAttribute("aria-label", active ? "Salir de pantalla completa" : "Pantalla completa");
+      if (label) label.textContent = active ? "Salir" : "Pantalla completa";
+      document.body.classList.toggle("is-fullscreen", active);
+    }
+
+    btn.addEventListener("click", () => {
+      if (fullscreenElement()) {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+        if (!exit) return;
+        try {
+          const result = exit.call(document);
+          if (result && typeof result.catch === "function") result.catch(() => {});
+        } catch (error) {}
+        return;
+      }
+      if (!canRequest) {
+        showToast("Este navegador no permite el modo pantalla completa.");
+        return;
+      }
+      const request = root.requestFullscreen || root.webkitRequestFullscreen || root.msRequestFullscreen;
+      try {
+        const result = request.call(root);
+        if (result && typeof result.catch === "function") {
+          result.catch(() => showToast("No se pudo activar la pantalla completa."));
+        }
+      } catch (error) {
+        showToast("No se pudo activar la pantalla completa.");
+      }
+    });
+
+    ["fullscreenchange", "webkitfullscreenchange", "msfullscreenchange"].forEach(eventName => {
+      document.addEventListener(eventName, sync);
+    });
+    sync();
   }
 
   async function initUser() {
