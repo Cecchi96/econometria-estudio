@@ -14,6 +14,8 @@
 - **Modo pizarrón (prueba en Teoría):** botón “Pizarrón” en la barra superior. El lápiz dibuja y nunca desplaza la página. Incluye lápiz, resaltador, borrador, cuatro colores, tres grosores, línea recta con Shift o botón (el resaltador la activa por defecto y el lápiz la desactiva; en el resaltador es horizontal), deshacer/rehacer y borrado total. Con el **bloqueo** activo, un dedo no mueve la vista y dos dedos desplazan; sin bloqueo, un dedo desplaza de forma nativa. La posición del scroll se fija durante el trazo para que la palma no mueva la página. Tiene ajustes de suavizado y sensibilidad a la presión. La capa de tinta queda visible al salir del modo, pero deja pasar los clics para que los laboratorios y enlaces funcionen normalmente. Las marcas se guardan por clase en `localStorage` del dispositivo.
 - **Comentarios:** botón flotante en el cuaderno y bandeja privada en `feedback.html`, con filtros, búsqueda y estado resuelto.
 - **Buscador global:** atajo `Ctrl/Cmd + K`, índice de las 13 clases y búsqueda por concepto, palabra o fórmula. Si el concepto ya tiene ficha, la muestra primero; si no, lista todas las menciones con enlace a la clase, pestaña y fragmento. Cada término admite una nota propia, editable y sincronizada.
+- **Evaluación:** sección propia con Primer parcial, Segundo parcial y Finales. Reúne 10 exámenes, 13 variantes y 94 preguntas de evaluaciones reales, con respuesta, guía de resolución, filtros teoría/práctica y enlaces a la clase de cada tema.
+- **Auditoría de orden:** `docs/AUDITORIA-CONTENIDO.md` verifica la secuencia de las 13 unidades contra los PDFs y documenta los desvíos locales.
 - **App live:** https://econometria-estudio.vercel.app
 - **Hub Fukuro:** https://fukuro-sable.vercel.app (tile “Econometría I”)
 - **Repo público:** https://github.com/Cecchi96/econometria-estudio
@@ -24,8 +26,10 @@
 - `storage.js` reutiliza el login y el cliente Supabase de Fukuro.
 - `assets/store.js` usa Supabase si existe `window.storage`; si no, IndexedDB/localStorage.
 - `content/clase-01.js`, `content/clase-02a.js`, `content/clase-02b.js`, `content/clase-03a.js`, `content/clase-03b.js`, `content/clase-04a.js`, `content/clase-04b.js`, `content/clase-05.js`, `content/clase-06.js`, `content/clase-07.js`, `content/clase-08.js`, `content/clase-09.js` y `content/clase-10.js` contienen el contenido de las clases disponibles.
+- `content/evaluacion.js`, `content/evaluacion-1p.js`, `content/evaluacion-2p.js` y `content/evaluacion-finales.js` contienen las preguntas y guías de la sección Evaluación.
 - `guia/Guía-TP-Eco-I-2026.html` es la guía de TP integrada, con enlaces profundos por ejercicio.
-- `assets/app.js` renderiza, navega y maneja conceptos, anotaciones globales, gráfico, laboratorios de R y kit de fórmulas.
+- `assets/app.js` renderiza, navega y maneja conceptos, anotaciones globales, gráfico, laboratorios de R y kit de fórmulas. La ruta `#evaluacion/<instancia>` delega en `assets/evaluacion.js`.
+- `assets/evaluacion.js` y `assets/evaluacion.css` renderizan la sección Evaluación: pestañas, filtros, expansión de respuestas y enlaces a clases.
 - `assets/board.js` monta el modo pizarrón: capa absoluta dentro de la lectura que se desplaza con el documento, trazos vectoriales con presión y suavizado, herramientas, bloqueo de desplazamiento, ajustes, línea recta, historial y persistencia local por clase. `assets/board.css` contiene sus estilos. `app.js` avisa a `BoardMode` cuándo se renderiza una clase o se cambia de pestaña.
 - `assets/viz.js` monta las visualizaciones interactivas; `assets/viz.css` contiene sus estilos. El contenido las invoca con bloques `{ type: "interactive", kind, title, intro, hint }` o con el campo `viz` de una ficha de concepto.
 - `assets/feedback.js` y `assets/feedback.css` agregan el botón flotante y el formulario de comentarios.
@@ -64,7 +68,7 @@
 - Comentarios **visibles solo para el administrador**. Se descartó el aviso por email para no agregar un servicio externo; la bandeja es la fuente de verdad.
 - La clase 3 se dividió en **03A** (inferencia sobre un parámetro) y **03B** (restricciones, F, LM y asintótica) para separar la práctica individual de los contrastes conjuntos.
 - La clase 4 se dividió en **04A** (escala, beta, formas funcionales y cuadráticas) y **04B** (selección de modelos, RESET, sesgos y predicción) por la misma razón: cada parte tiene su propio laboratorio y su propio kit de repaso.
-- **No se publican PDFs de clase, libro ni parciales**: solo referencias bibliográficas.
+- **No se publican PDFs de clase, libro ni parciales**: solo referencias bibliográficas. La sección Evaluación transcribe preguntas y escribe respuestas; no publica imágenes ni archivos de los exámenes.
 - **La guía de TP 2026 sí está integrada y publicada** en `guia/` para enlazar cada ejercicio desde la práctica. Decisión revisada y aprobada por el autor.
 - La app es un **repo público separado** para no exponer el hub personal de Fukuro.
 - Deploy en Vercel como proyecto independiente; el hub enlaza a la app.
@@ -89,7 +93,9 @@
    una mención de otra clase y nota por término sincronizada entre dos dispositivos.
 6. Revisar la consistencia global de las 13 unidades y actualizar las capturas del README.
 7. Probar el modo pizarrón en una tablet con lápiz digital: que el lápiz solo dibuje, que con el bloqueo un dedo quede fijo y dos dedos desplacen con inercia, que sin bloqueo un dedo desplace nativo, que la palma no mueva la vista durante el trazo, la recta horizontal automática en el resaltador y los ajustes de suavizado/presión. Evaluar si conviene sincronizar las marcas con la cuenta y extender el modo a Práctica, Autoevaluación y Repaso.
-8. Opcional: dominio propio, capturas para el README, licencia.
+8. Incorporar los textos de Evaluación al buscador global, si se quiere encontrar una pregunta desde `Ctrl/Cmd + K`.
+9. Revisar las guías de los exámenes 2025–2026 contra la corrección de la cátedra cuando esté disponible; hoy las respuestas de esas copias son elaboradas.
+10. Opcional: dominio propio, capturas para el README, licencia.
 
 ## Cómo trabajar
 

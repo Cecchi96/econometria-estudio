@@ -11,7 +11,7 @@ Este documento traza qué parte de cada PDF de la cátedra está cubierta por la
 - **Material de encuadre:** portada, mapa de conceptos o diapositiva de transición, sin contenido sustantivo.
 - **No incluida:** no está en la app. Hoy no hay ninguna fila en este estado.
 
-La app no copia texto, imágenes ni soluciones de los PDFs. La cobertura es conceptual y agrega práctica, laboratorios de R, autoevaluación y repaso.
+La app no copia texto ni imágenes de los PDFs de clase. La cobertura es conceptual y agrega práctica, laboratorios de R, autoevaluación y repaso. La sección Evaluación transcribe las preguntas de los exámenes y elabora respuestas y guías; no publica los archivos originales.
 
 ## Resumen
 
@@ -30,9 +30,9 @@ La app no copia texto, imágenes ni soluciones de los PDFs. La cobertura es conc
 | Clase 10 — MC2E | 15 | 10 | Completa |
 | **Total** | **326** | **13 unidades** | |
 
-Última revisión: **19 de noviembre de 2026**.
+Última revisión: **5 de diciembre de 2026**.
 
-Volumen actual: **102 secciones**, **92 fichas de concepto**, **72 ejercicios de práctica**, **13 laboratorios de R**, **134 preguntas de autoevaluación**, **145 fórmulas de repaso** y **128 drills**.
+Volumen actual: **102 secciones**, **92 fichas de concepto**, **72 ejercicios de práctica**, **13 laboratorios de R**, **134 preguntas de autoevaluación**, **145 fórmulas de repaso** y **128 drills**. A esto se suma la sección **Evaluación**, con **10 exámenes**, **13 variantes** y **94 preguntas** de parciales y finales con respuesta y guía de resolución.
 
 ## Clase 1 — Regresión simple (43 diapositivas)
 
@@ -200,6 +200,19 @@ Volumen actual: **102 secciones**, **92 fichas de concepto**, **72 ejercicios de
 | 8–11 | Contraste de endogeneidad de Hausman y versión aumentada | 10 · S05; concepto `hausman` | Completa |
 | 12–13 | Verificación de validez e instrumento débil; F de primera etapa | 10 · S06; concepto `instrumento-debil` | Completa |
 | 14–15 | Restricciones de sobreidentificación y Sargan | 10 · S06; conceptos `sobreidentificacion`, `sargan` | Completa |
+
+## Evaluación — preguntas de parciales y finales
+
+La sección `#evaluacion` no replica los PDFs de los exámenes: transcribe las preguntas y las convierte en material de estudio. Se organiza en tres instancias y conserva el orden del examen dentro de cada una.
+
+| Instancia | Exámenes | Variantes | Preguntas | Fuente |
+|---|---:|---:|---:|---|
+| Primer parcial | 3 | 5 | 39 | 1P 2024, 1P 2025 (teoría), 1P 2026 |
+| Segundo parcial | 3 | 4 | 34 | 2P 2024, 2P 2025, recuperatorio 2P 2025 |
+| Finales | 4 | 4 | 21 | Final 2025 (práctica), finales 2026 |
+| **Total** | **10** | **13** | **94** | |
+
+Cada pregunta enlaza la clase donde se estudia el tema. Las respuestas de 2024 y de la teoría 2025–2026 se apoyan en las soluciones orientativas de cátedra; las de 2025–2026 sin solución publicada se marcan como guía elaborada. No se publican imágenes ni PDFs de los exámenes.
 
 ## Mantenimiento
 

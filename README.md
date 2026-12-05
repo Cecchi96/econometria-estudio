@@ -10,6 +10,8 @@ Sitio de estudio para Econometría I, desarrollado como una aplicación estátic
 - **Clases 4A y 4B completas:** 4A cubre escala, coeficientes beta, formas funcionales, logaritmos y cuadráticas; 4B cubre selección de modelos, AIC/BIC, RESET, sesgos de especificación y predicción promedio e individual. Ambas con práctica, laboratorio de R y kit de repaso.
 - **Clases 5 a 10 completas:** variables ficticias, heterocedasticidad, series de tiempo, autocorrelación, endogeneidad y variables instrumentales, y MC2E, cada una con práctica, laboratorio de R y kit de repaso.
 - **Mapa de cobertura:** `docs/COBERTURA-PDFS.md` traza cada PDF de la cátedra a la sección, ficha o fórmula que lo cubre.
+- **Evaluación:** sección propia con Primer parcial, Segundo parcial y Finales. Reúne 10 exámenes, 13 variantes y 94 preguntas de evaluaciones reales, cada una con respuesta, guía de resolución, etiquetas y enlaces a la clase correspondiente.
+- **Auditoría de orden:** `docs/AUDITORIA-CONTENIDO.md` verifica que las unidades sigan la secuencia de los PDFs y documenta los desvíos locales.
 - **Anotaciones:** se guardan en Supabase y son privadas para cada cuenta.
 - **Buscador global:** busca conceptos y palabras en las 13 clases, muestra la ficha si ya existe, enlaza cada mención y permite guardar notas propias por término.
 - **Comentarios:** botón flotante para enviar sugerencias y una bandeja privada para el administrador.
@@ -19,6 +21,7 @@ Sitio de estudio para Econometría I, desarrollado como una aplicación estátic
 ## Funcionalidades
 
 - Navegación por las clases del curso (clases 2, 3 y 4 divididas en A y B).
+- Navegación de evaluación por Primer parcial, Segundo parcial y Finales, con filtros por teoría/práctica, expansión de respuestas y enlaces a la clase de cada tema.
 - Barra lateral de conceptos con explicación simple, definición, ejemplo, errores, conexiones y fuentes.
 - Visualización interactiva dentro de las fichas de concepto que la admiten.
 - Gráfico interactivo de MCO con sliders de β₀ y β₁, residuos, SCR y R² en vivo.
@@ -58,6 +61,8 @@ assets/
   search.css            estilos del buscador global
   board.css             estilos del modo pizarrón
   app.js                render, navegación, conceptos, anotaciones y gráfico
+  evaluacion.js         render de la sección Evaluación y sus filtros
+  evaluacion.css        estilos de parciales y finales
   board.js              capa de dibujo a mano del modo pizarrón
   viz.js                motor de visualizaciones interactivas
   store.js              adaptador Supabase + fallback local
@@ -80,9 +85,14 @@ content/
   clase-08.js           autocorrelación
   clase-09.js           endogeneidad y variables instrumentales
   clase-10.js           mínimos cuadrados en dos etapas
+  evaluacion.js         presentación de la sección Evaluación
+  evaluacion-1p.js      primer parcial
+  evaluacion-2p.js      segundo parcial y recuperatorio
+  evaluacion-finales.js finales
 docs/
   BRIEF-CLASES.md       especificación de contenido de las clases
   COBERTURA-PDFS.md     mapa de cobertura de cada PDF a las unidades
+  AUDITORIA-CONTENIDO.md verificación del orden y de la sección Evaluación
   MEJORAS-CONTENIDO.md  campos simple, viz, more y sección de profundización
 guia/
   Guía-TP-Eco-I-2026.html   guía de trabajos prácticos integrada

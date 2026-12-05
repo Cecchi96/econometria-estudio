@@ -521,7 +521,11 @@
     `).join("");
     if (els.classNav) els.classNav.innerHTML = sidebar;
     if (els.mobileClassbar) {
-      els.mobileClassbar.innerHTML = CLASSES.map(item => `
+      els.mobileClassbar.innerHTML = `
+        <a href="#evaluacion/primer-parcial" data-eval-id="primer-parcial" class="mobile-eval-link">Evaluación · 1P</a>
+        <a href="#evaluacion/segundo-parcial" data-eval-id="segundo-parcial" class="mobile-eval-link">2P</a>
+        <a href="#evaluacion/finales" data-eval-id="finales" class="mobile-eval-link">Finales</a>
+      ` + CLASSES.map(item => `
         <a href="#${item.id}" data-class-id="${item.id}" class="${item.available ? "" : "soon"}">
           ${item.num} · ${item.title}
         </a>
@@ -531,9 +535,16 @@
 
   function route() {
     const hash = location.hash.replace(/^#\/?/, "");
+    if (hash === "evaluacion" || hash.startsWith("evaluacion/")) {
+      const sectionId = hash.split("/")[1] || "primer-parcial";
+      renderEvaluacion(sectionId);
+      runPendingNav();
+      return;
+    }
     const meta = CLASSES.find(item => item.id === hash) || CLASSES[0];
     if (!meta) return;
     const content = CONTENTS[meta.id];
+    document.title = `Clase ${meta.num} · ${content ? content.title : meta.title} · Econometría I`;
     const index = CLASSES.findIndex(item => item.id === meta.id);
     setActiveNav(meta.id);
     if (els.courseCount) els.courseCount.textContent = `${index + 1} / ${CLASSES.length}`;
@@ -543,6 +554,27 @@
     if (content) renderClass(content);
     else renderPlaceholder(meta);
     runPendingNav();
+  }
+
+  function renderEvaluacion(sectionId) {
+    state.content = null;
+    state.activeTab = "evaluacion";
+    state.annotations = [];
+    state.annotationFilter = "all";
+    closeDrawer();
+    hideToolbar();
+    closePopover();
+    if (els.annotationsBtn) els.annotationsBtn.hidden = true;
+    if (els.hint) els.hint.style.display = "none";
+    if (els.crumbClass) els.crumbClass.textContent = "Evaluación";
+    if (els.crumbTab) els.crumbTab.textContent = "";
+    setActiveNav(null);
+    if (window.BoardMode) window.BoardMode.onClassRender(null);
+    if (window.Evaluacion) {
+      window.Evaluacion.render(sectionId);
+    } else {
+      els.app.innerHTML = `<section class="placeholder"><div class="eyebrow">Evaluación</div><h1>La sección está cargando</h1><p>Volvé a intentar en un instante.</p></section>`;
+    }
   }
 
   function runPendingNav() {
@@ -555,6 +587,9 @@
   function setActiveNav(id) {
     $$("[data-class-id]").forEach(link => {
       link.classList.toggle("active", link.dataset.classId === id);
+    });
+    $$("[data-eval-id]").forEach(link => {
+      link.classList.remove("active");
     });
   }
 
@@ -2474,8 +2509,7 @@
           return;
         }
         if (tool === "parciales") {
-          if (state.content) switchTab("practica");
-          else showToast("Abrí una clase para ver la práctica.");
+          location.hash = "evaluacion/primer-parcial";
           return;
         }
         if (tool === "fuentes") {
